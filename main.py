@@ -245,13 +245,34 @@ def push_news(n):
         push_bark("🚨 " + msg)
 
 
+def a_market_open():
+    now = datetime.now(CST)
+    if now.weekday() >= 5:
+        return False
+    mins = now.hour * 60 + now.minute
+    return (9 * 60 + 25 <= mins <= 11 * 60 + 35) or (12 * 60 + 55 <= mins <= 15 * 60 + 5)
+
+def us_market_open():
+    now = datetime.now(CST)
+    mins = now.hour * 60 + now.minute
+    # 美股常规时段约21:30-04:00(冬令时22:30-05:00),放宽覆盖
+    return mins >= 21 * 60 + 25 or mins <= 5 * 60 + 5
+
+
 def cycle(n):
     now = datetime.now(CST).strftime("%Y-%m-%d %H:%M CST")
     print(f"=== cycle {n} {now} ===", flush=True)
-    check_positions()
-    scan_a_market()
-    scan_us_market()
+    if a_market_open() or us_market_open():
+        check_positions()
+    if a_market_open():
+        scan_a_market()
+    if us_market_open():
+        scan_us_market()
     movers = []
+    if not (a_market_open() or us_market_open()):
+        push_news(n)
+        print("markets closed, price pushes paused", flush=True)
+        return
     def check(item):
         sym, (name, thr) = item
         try:

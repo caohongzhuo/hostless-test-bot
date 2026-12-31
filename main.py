@@ -189,7 +189,7 @@ def scan_a_market():
                    f"换手{turnover:.1f}% 成交{amount/1e8:.1f}亿 流通市值{nmc:.0f}亿")
             print(f"PUSH{msg}", flush=True)
             mkt = "sh" if x["code"].startswith(("6", "9")) else "sz"
-            push_bark("🚨 " + msg, url=f"https://quote.eastmoney.com/{mkt}{x['code']}.html", copy=x["code"])
+            push_bark("🚨 " + msg, copy=x["code"])
             sent += 1
             if sent >= 5:
                 return
@@ -222,7 +222,7 @@ def scan_us_market():
         PUSHED.add(key)
         msg = f"[全市场·强势拉升] {sym} {price} +{pct:.2f}% 成交量{vol/1e6:.1f}M"
         print(f"PUSH{msg}", flush=True)
-        push_bark("🚨 " + msg, url=f"https://finance.yahoo.com/quote/{sym}", copy=sym)
+        push_bark("🚨 " + msg, copy=sym)
         sent += 1
         if sent >= 3:
             return

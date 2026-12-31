@@ -2,9 +2,10 @@
 
 Polls free public sources (Yahoo Finance chart API + Google News RSS),
 logs strong movers and catalyst headlines for A-shares and US stocks.
-No API keys. Lightweight: one cycle every 15 minutes.
+No API keys. Lightweight: one cycle every 3 minutes.
 """
 import os
+from concurrent.futures import ThreadPoolExecutor
 import time
 import json
 import urllib.request
@@ -92,19 +93,30 @@ def headlines():
     return uniq[:15]
 
 
+PUSHED = set()
+
 def cycle(n):
     now = datetime.now(CST).strftime("%Y-%m-%d %H:%M CST")
     print(f"=== cycle {n} {now} ===", flush=True)
     movers = []
-    for sym, (name, thr) in WATCH.items():
+    def check(item):
+        sym, (name, thr) = item
         try:
             price, pct, vr = quote(sym)
-            # 真正强势 = 涨幅达标 + 资金抢筹(量比>=1.3);无量拉升只记观察
-            if pct is not None and abs(pct) >= thr:
-                movers.append((abs(pct), sym, name, price, pct, vr))
+            if pct is None:
+                return None
+            is_a = sym.endswith((".SZ", ".SS"))
+            # A股主板:6-9.5% 是还能买进的窗口,封板后推送无用;美股无涨停,>=6% 推
+            hit = (6 <= pct < 9.5) if is_a else (pct >= 6 or pct <= -8)
+            if hit:
+                return (abs(pct), sym, name, price, pct, vr)
         except Exception as e:
             print(f"quote error {sym}: {e}", flush=True)
-        time.sleep(0.5)
+        return None
+    with ThreadPoolExecutor(max_workers=11) as ex:
+        for r in ex.map(check, WATCH.items()):
+            if r:
+                movers.append(r)
     if movers:
         for _, sym, name, price, pct, vr in sorted(movers, reverse=True):
             vr_txt = f"量比{vr:.1f}" if vr else "量比?"
@@ -116,11 +128,16 @@ def cycle(n):
                 tag = "放量下杀"
             else:
                 tag = "无量异动"
-            print(f"ALERT[{tag}] {name}({sym}) {price} {pct:+.2f}% {vr_txt}", flush=True)
+            key = (datetime.now(CST).date().isoformat(), sym, tag)
+            if key in PUSHED:
+                continue
+            PUSHED.add(key)
+            print(f"PUSH[{tag}] {name}({sym}) {price} {pct:+.2f}% {vr_txt}", flush=True)
     else:
         print("no strong movers", flush=True)
-    for t in headlines():
-        print(f"NEWS {t}", flush=True)
+    if n % 5 == 1:  # news every 15 min; quotes every 3 min stay fast
+        for t in headlines():
+            print(f"NEWS {t}", flush=True)
 
 
 def main():
@@ -135,7 +152,7 @@ def main():
             cycle(n)
         except Exception as e:
             print(f"cycle error: {e}", flush=True)
-        time.sleep(900)  # 15 minutes
+        time.sleep(180)  # 3 minutes: catch the 6-9% window before limit-up lock
 
 
 if __name__ == "__main__":

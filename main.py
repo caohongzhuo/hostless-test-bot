@@ -101,15 +101,18 @@ def headlines():
 
 PUSHED = set()
 
-def push_bark(text):
+def push_bark(text, url=None):
     key = os.environ.get("BARK_KEY")
     if not key:
         print("bark not configured, skip push", flush=True)
         return
     import json as _json
-    data = _json.dumps({"device_key": key, "title": "股票监控",
-                        "body": text, "group": "股票监控",
-                        "level": "timeSensitive", "sound": "alarm"}).encode()
+    payload = {"device_key": key, "title": "股票监控",
+               "body": text, "group": "股票监控",
+               "level": "timeSensitive", "sound": "alarm"}
+    if url:
+        payload["url"] = url
+    data = _json.dumps(payload).encode()
     req = urllib.request.Request("https://api.day.app/push", data=data,
                                  headers={**UA, "Content-Type": "application/json"})
     try:
@@ -182,7 +185,8 @@ def scan_a_market():
             msg = (f"[全市场·资金抢筹] {name}({x['code']}) {x['trade']} +{pct:.2f}% "
                    f"换手{turnover:.1f}% 成交{amount/1e8:.1f}亿 流通市值{nmc:.0f}亿")
             print(f"PUSH{msg}", flush=True)
-            push_bark("🚨 " + msg)
+            mkt = "sh" if x["code"].startswith(("6", "9")) else "sz"
+            push_bark("🚨 " + msg, url=f"https://quote.eastmoney.com/{mkt}{x['code']}.html")
             sent += 1
             if sent >= 5:
                 return
@@ -215,7 +219,7 @@ def scan_us_market():
         PUSHED.add(key)
         msg = f"[全市场·强势拉升] {sym} {price} +{pct:.2f}% 成交量{vol/1e6:.1f}M"
         print(f"PUSH{msg}", flush=True)
-        push_bark("🚨 " + msg)
+        push_bark("🚨 " + msg, url=f"https://finance.yahoo.com/quote/{sym}")
         sent += 1
         if sent >= 3:
             return

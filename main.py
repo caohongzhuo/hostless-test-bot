@@ -95,6 +95,23 @@ def headlines():
 
 PUSHED = set()
 
+def push_bark(text):
+    key = os.environ.get("BARK_KEY")
+    if not key:
+        print("bark not configured, skip push", flush=True)
+        return
+    import json as _json
+    data = _json.dumps({"device_key": key, "title": "股票监控",
+                        "body": text, "group": "股票监控",
+                        "level": "timeSensitive"}).encode()
+    req = urllib.request.Request("https://api.day.app/push", data=data,
+                                 headers={**UA, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            print(f"bark sent {r.status}", flush=True)
+    except Exception as e:
+        print(f"bark error: {e}", flush=True)
+
 def cycle(n):
     now = datetime.now(CST).strftime("%Y-%m-%d %H:%M CST")
     print(f"=== cycle {n} {now} ===", flush=True)
@@ -132,7 +149,9 @@ def cycle(n):
             if key in PUSHED:
                 continue
             PUSHED.add(key)
-            print(f"PUSH[{tag}] {name}({sym}) {price} {pct:+.2f}% {vr_txt}", flush=True)
+            msg = f"[{tag}] {name}({sym}) {price} {pct:+.2f}% {vr_txt}"
+            print(f"PUSH{msg}", flush=True)
+            push_bark("🚨 " + msg)
     else:
         print("no strong movers", flush=True)
     if n % 5 == 1:  # news every 15 min; quotes every 3 min stay fast

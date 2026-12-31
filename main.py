@@ -281,7 +281,7 @@ def cycle(n):
                 return None
             is_a = sym.endswith((".SZ", ".SS"))
             # A股主板:6-9.5% 是还能买进的窗口,封板后推送无用;美股无涨停,>=6% 推
-            hit = (6 <= pct < 9.5) if is_a else (pct >= 6 or pct <= -8)
+            hit = (6 <= pct < 9.5) if is_a else (pct >= 6)
             if hit:
                 return (abs(pct), sym, name, price, pct, vr)
         except Exception as e:

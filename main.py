@@ -103,7 +103,7 @@ def push_bark(text):
     import json as _json
     data = _json.dumps({"device_key": key, "title": "股票监控",
                         "body": text, "group": "股票监控",
-                        "level": "timeSensitive"}).encode()
+                        "level": "timeSensitive", "sound": "alarm"}).encode()
     req = urllib.request.Request("https://api.day.app/push", data=data,
                                  headers={**UA, "Content-Type": "application/json"})
     try:

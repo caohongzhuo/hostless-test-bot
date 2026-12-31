@@ -141,10 +141,86 @@ def check_positions():
             print(f"position error {sym}: {e}", flush=True)
 
 
+def scan_a_market():
+    """A股全市场涨幅榜:涨6%~9.5%窗口+换手活跃+成交额够,推资金抢筹。"""
+    headers = {**UA, "Referer": "https://finance.sina.com.cn"}
+    sent = 0
+    for page in (1, 2, 3):
+        url = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
+               f"Market_Center.getHQNodeData?page={page}&num=100&sort=changepercent"
+               "&asc=0&node=hs_a&symbol=&_s_r_a=page")
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=20) as r:
+                rows = json.loads(r.read().decode("gbk", "ignore"))
+        except Exception as e:
+            print(f"a-market error p{page}: {e}", flush=True)
+            return
+        for x in rows:
+            try:
+                pct = float(x["changepercent"]); name = x["name"]
+                amount = float(x["amount"]); turnover = float(x["turnoverratio"] or 0)
+                nmc = float(x["nmc"] or 0) / 10000  # 流通市值(亿)
+            except Exception:
+                continue
+            if pct < 6:
+                return  # 已按涨幅排序,后面都不用看
+            if pct >= 9.5 or "ST" in name or name.startswith("N"):
+                continue
+            if amount < 1e8 or turnover < 3:
+                continue
+            key = (datetime.now(CST).date().isoformat(), x["code"], "全市场")
+            if key in PUSHED:
+                continue
+            PUSHED.add(key)
+            msg = (f"[全市场·资金抢筹] {name}({x['code']}) {x['trade']} +{pct:.2f}% "
+                   f"换手{turnover:.1f}% 成交{amount/1e8:.1f}亿 流通市值{nmc:.0f}亿")
+            print(f"PUSH{msg}", flush=True)
+            push_bark("🚨 " + msg)
+            sent += 1
+            if sent >= 5:
+                return
+
+def scan_us_market():
+    """美股全市场涨幅榜:涨>=6%+量够+价>=2美元。"""
+    url = ("https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved"
+           "?scrIds=day_gainers&count=50")
+    try:
+        req = urllib.request.Request(url, headers=UA)
+        with urllib.request.urlopen(req, timeout=20) as r:
+            quotes = json.loads(r.read())["finance"]["result"][0]["quotes"]
+    except Exception as e:
+        print(f"us-market error: {e}", flush=True)
+        return
+    sent = 0
+    for q in quotes:
+        try:
+            pct = float(q["regularMarketChangePercent"])
+            vol = float(q.get("regularMarketVolume") or 0)
+            price = float(q["regularMarketPrice"])
+            sym = q["symbol"]
+        except Exception:
+            continue
+        if pct < 6 or vol < 500000 or price < 2:
+            continue
+        key = (datetime.now(CST).date().isoformat(), sym, "全市场")
+        if key in PUSHED:
+            continue
+        PUSHED.add(key)
+        msg = f"[全市场·强势拉升] {sym} {price} +{pct:.2f}% 成交量{vol/1e6:.1f}M"
+        print(f"PUSH{msg}", flush=True)
+        push_bark("🚨 " + msg)
+        sent += 1
+        if sent >= 3:
+            return
+
+
 def cycle(n):
     now = datetime.now(CST).strftime("%Y-%m-%d %H:%M CST")
     print(f"=== cycle {n} {now} ===", flush=True)
     check_positions()
+    scan_a_market()
+    scan_us_market()
     movers = []
     def check(item):
         sym, (name, thr) = item

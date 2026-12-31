@@ -54,11 +54,19 @@ def quote(symbol):
     data = json.loads(fetch(url))
     result = data["chart"]["result"][0]
     price = result["meta"].get("regularMarketPrice")
-    closes = [c for c in result["indicators"]["quote"][0]["close"] if c]
+    q = result["indicators"]["quote"][0]
+    closes = [c for c in q["close"] if c]
+    vols = [v for v in q["volume"] if v]
     prev = closes[-2] if len(closes) >= 2 else None
+    # 资金抢筹 proxy: latest volume vs prior-days average
+    vol_ratio = None
+    if len(vols) >= 3:
+        base = sum(vols[-5:-1]) / len(vols[-5:-1])
+        if base:
+            vol_ratio = vols[-1] / base
     if price and prev:
-        return price, (price - prev) / prev * 100
-    return price, None
+        return price, (price - prev) / prev * 100, vol_ratio
+    return price, None, vol_ratio
 
 
 def headlines():
@@ -90,15 +98,25 @@ def cycle(n):
     movers = []
     for sym, (name, thr) in WATCH.items():
         try:
-            price, pct = quote(sym)
+            price, pct, vr = quote(sym)
+            # 真正强势 = 涨幅达标 + 资金抢筹(量比>=1.3);无量拉升只记观察
             if pct is not None and abs(pct) >= thr:
-                movers.append((abs(pct), sym, name, price, pct))
+                movers.append((abs(pct), sym, name, price, pct, vr))
         except Exception as e:
             print(f"quote error {sym}: {e}", flush=True)
         time.sleep(0.5)
     if movers:
-        for _, sym, name, price, pct in sorted(movers, reverse=True):
-            print(f"ALERT {name}({sym}) {price} {pct:+.2f}%", flush=True)
+        for _, sym, name, price, pct, vr in sorted(movers, reverse=True):
+            vr_txt = f"量比{vr:.1f}" if vr else "量比?"
+            if pct > 0 and vr and vr >= 1.3:
+                tag = "强势拉升·资金抢筹"
+            elif pct >= 9.5:
+                tag = "缩量涨停·筹码锁定"
+            elif pct < 0 and vr and vr >= 1.3:
+                tag = "放量下杀"
+            else:
+                tag = "无量异动"
+            print(f"ALERT[{tag}] {name}({sym}) {price} {pct:+.2f}% {vr_txt}", flush=True)
     else:
         print("no strong movers", flush=True)
     for t in headlines():

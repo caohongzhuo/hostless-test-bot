@@ -101,7 +101,7 @@ def headlines():
 
 PUSHED = set()
 
-def push_bark(text, url=None):
+def push_bark(text, url=None, copy=None):
     key = os.environ.get("BARK_KEY")
     if not key:
         print("bark not configured, skip push", flush=True)
@@ -112,6 +112,9 @@ def push_bark(text, url=None):
                "level": "timeSensitive", "sound": "alarm"}
     if url:
         payload["url"] = url
+    if copy:
+        payload["copy"] = copy
+        payload["autoCopy"] = "1"
     data = _json.dumps(payload).encode()
     req = urllib.request.Request("https://api.day.app/push", data=data,
                                  headers={**UA, "Content-Type": "application/json"})
@@ -186,7 +189,7 @@ def scan_a_market():
                    f"换手{turnover:.1f}% 成交{amount/1e8:.1f}亿 流通市值{nmc:.0f}亿")
             print(f"PUSH{msg}", flush=True)
             mkt = "sh" if x["code"].startswith(("6", "9")) else "sz"
-            push_bark("🚨 " + msg, url=f"https://quote.eastmoney.com/{mkt}{x['code']}.html")
+            push_bark("🚨 " + msg, url=f"https://quote.eastmoney.com/{mkt}{x['code']}.html", copy=x["code"])
             sent += 1
             if sent >= 5:
                 return
@@ -219,7 +222,7 @@ def scan_us_market():
         PUSHED.add(key)
         msg = f"[全市场·强势拉升] {sym} {price} +{pct:.2f}% 成交量{vol/1e6:.1f}M"
         print(f"PUSH{msg}", flush=True)
-        push_bark("🚨 " + msg, url=f"https://finance.yahoo.com/quote/{sym}")
+        push_bark("🚨 " + msg, url=f"https://finance.yahoo.com/quote/{sym}", copy=sym)
         sent += 1
         if sent >= 3:
             return
@@ -284,7 +287,7 @@ def cycle(n):
             PUSHED.add(key)
             msg = f"[{tag}] {name}({sym}) {price} {pct:+.2f}% {vr_txt}"
             print(f"PUSH{msg}", flush=True)
-            push_bark("🚨 " + msg)
+            push_bark("🚨 " + msg, copy=sym.split(".")[0])
     else:
         print("no strong movers", flush=True)
     push_news(n)

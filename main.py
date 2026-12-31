@@ -30,7 +30,7 @@ WATCH = {
     "NVDA": ("NVIDIA", 4), "MU": ("Micron", 5),
     "EOLS": ("Evolus", 6), "NUVB": ("Nuvation Bio", 8),
     "IBRX": ("ImmunityBio", 8), "DYN": ("Dyne", 8),
-    "INSM": ("Insmed", 6), "PRAX": ("Praxis", 8),
+    "INSM": ("Insmed", 6), "PRAX": ("Praxis", 8), "SNDK": ("SanDisk", 6),
 }
 
 NEWS_QUERIES = [
@@ -112,9 +112,39 @@ def push_bark(text):
     except Exception as e:
         print(f"bark error: {e}", flush=True)
 
+def check_positions():
+    """持仓止盈/止损推送:成本价放环境变量 POSITION_<代码>_COST,不进仓库。"""
+    for sym, (name, _) in WATCH.items():
+        raw = os.environ.get(f"POSITION_{sym}_COST")
+        if not raw:
+            continue
+        try:
+            cost = float(raw)
+            price, _, vr = quote(sym)
+            if not price:
+                continue
+            pnl = (price - cost) / cost * 100
+            vr_txt = f"量比{vr:.1f}" if vr else ""
+            if pnl >= 10:
+                tag, msg = "止盈提醒", f"[止盈提醒] {name}({sym}) 现价{price} 成本{cost} 浮盈{pnl:+.1f}% {vr_txt} 已超10个点,考虑卖出"
+            elif pnl <= -5:
+                tag, msg = "止损提醒", f"[止损提醒] {name}({sym}) 现价{price} 成本{cost} 浮亏{pnl:+.1f}% {vr_txt}"
+            else:
+                continue
+            key = (datetime.now(CST).date().isoformat(), sym, tag)
+            if key in PUSHED:
+                continue
+            PUSHED.add(key)
+            print(f"PUSH{msg}", flush=True)
+            push_bark("🚨 " + msg)
+        except Exception as e:
+            print(f"position error {sym}: {e}", flush=True)
+
+
 def cycle(n):
     now = datetime.now(CST).strftime("%Y-%m-%d %H:%M CST")
     print(f"=== cycle {n} {now} ===", flush=True)
+    check_positions()
     movers = []
     def check(item):
         sym, (name, thr) = item

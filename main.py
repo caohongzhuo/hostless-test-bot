@@ -109,7 +109,7 @@ def push_bark(text, url=None, copy=None):
     import json as _json
     payload = {"device_key": key, "title": "股票监控",
                "body": text, "group": "股票监控",
-               "level": "timeSensitive", "sound": "alarm"}
+               "level": "critical", "volume": 10, "sound": "alarm"}
     if url:
         payload["url"] = url
     if copy:

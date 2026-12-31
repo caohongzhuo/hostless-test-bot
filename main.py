@@ -35,12 +35,18 @@ WATCH = {
 
 NEWS_QUERIES = [
     ("zh-CN", "A股 重大利好 涨停 政策"),
+    ("zh-CN", "上市公司公告 重大合同 中标 业绩预增"),
     ("zh-CN", "稀土 铜关税 芯片禁令 股票"),
+    ("zh-CN", "FDA 获批 新药 上市公司"),
     ("en-US", "FDA approval stock surge"),
+    ("en-US", "FDA approves drug company shares jump"),
     ("en-US", "rare earth stocks surge tariff"),
+    ("en-US", "stock jumps buyback contract award earnings beat"),
 ]
 KEYWORDS = ["涨停", "增持", "回购", "中标", "获批", "利好", "关税", "禁令",
-            "approval", "surge", "soar", "tariff", "ban", "buyback", "contract"]
+            "重大合同", "业绩预增", "扭亏", "FDA",
+            "approval", "approves", "surge", "soar", "tariff", "ban",
+            "buyback", "contract", "jumps", "beats"]
 
 
 def fetch(url, timeout=20):
@@ -215,6 +221,23 @@ def scan_us_market():
             return
 
 
+SEEN_NEWS = set()
+
+def push_news(n):
+    """全球新闻/公告/FDA:每轮扫,新出现的强催化标题立即Bark推送。"""
+    titles = headlines()
+    fresh = [t for t in titles if t not in SEEN_NEWS]
+    SEEN_NEWS.update(titles)
+    for t in titles:
+        print(f"NEWS {t}", flush=True)
+    if n == 1:
+        return  # 首轮只建基线,不推旧闻
+    for t in fresh[:3]:
+        msg = f"[消息催化] {t}"
+        print(f"PUSH{msg}", flush=True)
+        push_bark("🚨 " + msg)
+
+
 def cycle(n):
     now = datetime.now(CST).strftime("%Y-%m-%d %H:%M CST")
     print(f"=== cycle {n} {now} ===", flush=True)
@@ -260,9 +283,7 @@ def cycle(n):
             push_bark("🚨 " + msg)
     else:
         print("no strong movers", flush=True)
-    if n % 5 == 1:  # news every 15 min; quotes every 3 min stay fast
-        for t in headlines():
-            print(f"NEWS {t}", flush=True)
+    push_news(n)
 
 
 def main():

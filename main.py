@@ -280,15 +280,18 @@ def push_news(n):
         sent += 1
 
 
+HOLIDAYS = {"2027-01-01","2027-02-15","2027-02-16","2027-02-17","2027-02-18","2027-02-19","2027-04-05","2027-05-01","2027-05-03","2027-06-09","2027-09-15","2027-10-01","2027-10-04","2027-10-05","2027-10-06","2027-10-07"}
 def a_market_open():
     now = datetime.now(CST)
-    if now.weekday() >= 5:
+    if now.weekday() >= 5 or now.date().isoformat() in HOLIDAYS:
         return False
     mins = now.hour * 60 + now.minute
     return (9 * 60 + 25 <= mins <= 11 * 60 + 35) or (12 * 60 + 55 <= mins <= 15 * 60 + 5)
 
 def us_market_open():
     now = datetime.now(CST)
+    if now.date().isoformat() in HOLIDAYS:
+        return False
     mins = now.hour * 60 + now.minute
     # 美股常规时段约21:30-04:00(冬令时22:30-05:00),放宽覆盖
     return mins >= 21 * 60 + 25 or mins <= 5 * 60 + 5

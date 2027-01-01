@@ -193,6 +193,10 @@ def scan_a_market():
                 continue
             if amount < 1e8 or turnover < 3:
                 continue
+            if nmc > 500:
+                continue  # 李知行:盘子不大才有弹性,大盘股不推
+            if turnover > 25:
+                continue  # 量价:天量看位置,换手过热多为出货,不追
             key = (datetime.now(CST).date().isoformat(), x["code"], "全市场")
             if key in PUSHED:
                 continue

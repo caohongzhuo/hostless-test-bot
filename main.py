@@ -1,4 +1,9 @@
 """Moore market catalyst monitor.
+体系(融会贯通):主线选股(老唐+李知行) 量价确认(巴啡+量价关系)
+回踩进场 止损保命(单笔<=2%本金) 拿住利润(只吃鱼身)
+期权(Orange):低波动突破/极端反转买方,高IV卖方价差
+规则:只推实时新闻;消息关联个股+量价确认才推;交易时段推价格;
+A股6-9.5%窗口;下跌不推(持仓止损除外);空仓也是仓位。
 
 Polls free public sources (Yahoo Finance chart API + Google News RSS),
 logs strong movers and catalyst headlines for A-shares and US stocks.

@@ -247,9 +247,12 @@ def push_news(n):
     if n == 1:
         return  # 首轮只建基线,不推旧闻
     for t in fresh[:3]:
-        msg = f"[消息催化] {t}"
+        codes = re.findall(r"\b(\d{6})\b", t)
+        tickers = re.findall(r"\b([A-Z]{2,5})\b", t)
+        related = codes[0] if codes else (tickers[0] if tickers else None)
+        msg = f"[消息催化] {t}" + (f" 关联:{related}" if related else "")
         print(f"PUSH{msg}", flush=True)
-        push_bark("🚨 " + msg)
+        push_bark("🚨 " + msg, copy=related)
 
 
 def a_market_open():

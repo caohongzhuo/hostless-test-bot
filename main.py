@@ -85,6 +85,13 @@ def headlines():
             root = ET.fromstring(fetch(url))
             for item in root.iter("item"):
                 title = (item.findtext("title") or "").strip()
+                pub = item.findtext("pubDate") or ""
+                try:
+                    age_h = (datetime.now(CST) - parsedate_to_datetime(pub)).total_seconds() / 3600
+                except Exception:
+                    age_h = 9999
+                if age_h > 48:
+                    continue
                 if title and any(k.lower() in title.lower() for k in KEYWORDS):
                     out.append(title)
                 if len(out) >= 40:

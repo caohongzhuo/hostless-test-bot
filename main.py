@@ -246,13 +246,29 @@ def push_news(n):
         print(f"NEWS {t}", flush=True)
     if n == 1:
         return  # 首轮只建基线,不推旧闻
-    for t in fresh[:3]:
+    sent = 0
+    for t in fresh:
+        if sent >= 3:
+            break
         codes = re.findall(r"\b(\d{6})\b", t)
-        tickers = re.findall(r"\b([A-Z]{2,5})\b", t)
+        tickers = [x for x in re.findall(r"\b([A-Z]{2,5})\b", t) if x not in ("FDA", "AI")]
         related = codes[0] if codes else (tickers[0] if tickers else None)
-        msg = f"[消息催化] {t}" + (f" 关联:{related}" if related else "")
+        if not related:
+            print(f"NEWS-SKIP no ticker: {t}", flush=True)
+            continue
+        sym = related + (".SS" if related[0] in "69" else ".SZ") if codes else related
+        try:
+            price, pct, vr = quote(sym)
+        except Exception:
+            price, pct, vr = None, None, None
+        # 数据支撑:量价齐升才推(涨>=2%且量比>=1.2,或涨>=6%)
+        if pct is None or not ((pct >= 2 and (vr or 0) >= 1.2) or pct >= 6):
+            print(f"NEWS-SKIP no volume-price support {related} pct={pct} vr={vr}: {t}", flush=True)
+            continue
+        msg = f"[消息催化·量价确认] {related} {price} {pct:+.2f}% 量比{vr:.1f} | {t}" if vr else f"[消息催化·量价确认] {related} {price} {pct:+.2f}% | {t}"
         print(f"PUSH{msg}", flush=True)
         push_bark("🚨 " + msg, copy=related)
+        sent += 1
 
 
 def a_market_open():
